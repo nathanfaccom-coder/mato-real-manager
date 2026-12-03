@@ -11,7 +11,7 @@ export async function buyoutStaff(db,uid,input,{execute=false,now=Date.now()}={}
   const owner=await read(ref('accountEntityOwners',`users_${account.entityId}`));if(owner?.uid!==uid||owner.type!==account.type||owner.entityId!==account.entityId)throw Error('Titular inválido.');
   const staffRef=ref('users',account.entityId),staff=await read(staffRef);if(staff?.status!=='ACTIVE'||staff.type!==account.type)throw Error('Profissional indisponível.');
   const receiptRef=execute?ref(`serverConfig/staffBuyout_${uid}/operations`,input.requestId):null,receipt=receiptRef?await read(receiptRef):null;
-  if(receipt){if(receipt.staffId!==account.entityId||receipt.role!==account.type||receipt.quote!==input.quote)throw Error('Pedido já utilizado.');return {...receipt.result,duplicate:true};}
+  if(receipt){if(receipt.staffId!==account.entityId||receipt.role!==account.type||receipt.bindingRevision!==account.revision||receipt.quote!==input.quote)throw Error('Pedido já utilizado.');return {...receipt.result,duplicate:true};}
   if(!validDocumentId(staff.teamId)||staff.teamId==='FREE')throw Error('Profissional sem clube.');
   const teamRef=ref('teams',staff.teamId),team=await read(teamRef);if(team?.status!=='ACTIVE')throw Error('Clube indisponível.');
   if(await read(ref('matchParticipantLocks',`team_${staff.teamId}`)))throw Error('Clube em partida.');
@@ -21,6 +21,6 @@ export async function buyoutStaff(db,uid,input,{execute=false,now=Date.now()}={}
   if(!execute)return {teamName:typeof team.name==='string'?team.name:'Clube',fine:fine/100,affordable:staffBalance>=fine,quote};
   if(input.quote!==quote||staffBalance<fine)throw Object.assign(Error('Confira novamente a rescisão.'),{code:'STAFF_BUYOUT_REVIEW_REQUIRED'});
   tx.update(teamRef,{balance:(teamBalance+fine)/100});tx.update(staffRef,{balance:(staffBalance-fine)/100,teamId:'FREE',contract:0,salary:2500});
-  const result={fine:fine/100,duplicate:false};tx.set(receiptRef,{staffId:account.entityId,role:account.type,teamId:staff.teamId,quote,actorUid:uid,createdAt:now,previous:{salary:staff.salary??null,clause:staff.clause??null,contract:staff.contract??0},result});return result;
+  const result={fine:fine/100,duplicate:false};tx.set(receiptRef,{staffId:account.entityId,role:account.type,teamId:staff.teamId,bindingRevision:account.revision,quote,actorUid:uid,createdAt:now,previous:{salary:staff.salary??null,clause:staff.clause??null,contract:staff.contract??0},result});return result;
  });
 }

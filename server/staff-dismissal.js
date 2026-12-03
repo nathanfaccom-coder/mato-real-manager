@@ -11,7 +11,7 @@ export async function dismissStaff(db,uid,input,{execute=false,now=Date.now()}={
   const owner=await read(ref('accountEntityOwners',`teams_${account.entityId}`));if(owner?.uid!==uid||owner.type!=='TEAM'||owner.entityId!==account.entityId)throw Error('Titular inválido.');
   const teamRef=ref('teams',account.entityId),team=await read(teamRef);if(team?.status!=='ACTIVE')throw Error('Clube indisponível.');
   const receiptRef=execute?ref(`serverConfig/staffDismiss_${uid}/operations`,input.requestId):null,receipt=receiptRef?await read(receiptRef):null;
-  if(receipt){if(receipt.teamId!==account.entityId||receipt.staffId!==input.staffId||receipt.quote!==input.quote)throw Error('Pedido já utilizado.');return {...receipt.result,duplicate:true};}
+  if(receipt){if(receipt.teamId!==account.entityId||receipt.staffId!==input.staffId||receipt.bindingRevision!==account.revision||receipt.quote!==input.quote)throw Error('Pedido já utilizado.');return {...receipt.result,duplicate:true};}
   if(await read(ref('matchParticipantLocks',`team_${account.entityId}`)))throw Error('Clube em partida.');
   const staffRef=ref('users',input.staffId),staff=await read(staffRef);
   if(staff?.status!=='ACTIVE'||!['COACH','DOCTOR','SCOUT','ASSISTANT'].includes(staff.type)||staff.teamId!==account.entityId)throw Error('Profissional não pertence ao clube.');
@@ -22,6 +22,6 @@ export async function dismissStaff(db,uid,input,{execute=false,now=Date.now()}={
   if(input.quote!==quote||teamBalance<fine)throw Object.assign(Error('Confira novamente a rescisão.'),{code:'STAFF_DISMISS_REVIEW_REQUIRED'});
   tx.update(teamRef,{balance:(teamBalance-fine)/100});tx.update(staffRef,{balance:(staffBalance+fine)/100,teamId:'FREE',contract:0,salary:2500});
   const result={staffId:input.staffId,fine:fine/100,duplicate:false};
-  tx.set(receiptRef,{teamId:account.entityId,staffId:input.staffId,quote,actorUid:uid,createdAt:now,previous:{type:staff.type,contract:staff.contract??0,salary:salary/100},result});return result;
+  tx.set(receiptRef,{teamId:account.entityId,staffId:input.staffId,bindingRevision:account.revision,quote,actorUid:uid,createdAt:now,previous:{type:staff.type,contract:staff.contract??0,salary:salary/100},result});return result;
  });
 }

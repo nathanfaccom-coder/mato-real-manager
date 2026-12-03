@@ -17,3 +17,18 @@ test('forged identity/fine, invalid ownership, role and match locks fail without
  for(const body of [{staffId:'other'},{fine:0},{teamId:'other'}])await assert.rejects(buyoutStaff(memoryDB(seed()),'u',body));
  for(const [path,patch] of [['authAccounts/u',{type:'TEAM'}],['accountEntityOwners/users_c',{uid:'other'}],['users/c',{type:'DOCTOR'}],['users/c',{teamId:'FREE'}],['users/c',{clause:-1}],['teams/t',{status:'PENDING'}],['matchParticipantLocks/team_t',{runId:'m'}]]){const s=seed();s[path]={...s[path],...patch};const db=memoryDB(s),before=structuredClone([...db.values]);await assert.rejects(review(db));assert.deepEqual([...db.values],before);}
 });
+
+test('buyout receipt rejects replay after account rebind or when legacy revision is missing',async()=>{
+ for(const mode of ['rebound','legacy']){
+  const db=memoryDB(seed()),q=await review(db);
+  await execute(db,q.quote);
+  const path='serverConfig/staffBuyout_u/operations/r';
+  const receipt=db.values.get(path);
+  assert.equal(receipt.bindingRevision,1);
+  if(mode==='rebound')db.values.set('authAccounts/u',{...db.values.get('authAccounts/u'),revision:2});
+  else delete receipt.bindingRevision;
+  const before=structuredClone([...db.values]);
+  await assert.rejects(execute(db,q.quote),/Pedido já utilizado/);
+  assert.deepEqual([...db.values],before);
+ }
+});

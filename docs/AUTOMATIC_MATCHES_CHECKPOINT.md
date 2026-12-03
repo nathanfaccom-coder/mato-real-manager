@@ -1,3 +1,14 @@
+## 2026-12-03 — Deadline 15 December, authenticated contract receipt replay protections
+
+- Natan requests completion and verified publication by **2026-12-15**. Hourly normal-chat automation updated to prioritize real tested patches, secure deployment preparation and concrete blockers, with no Work dependency.
+- Source commits: `1e41b99` binds TEAM dismissal receipt replay to current verified `authAccounts.revision`; `ad6ea26` binds staff-paid buyout receipt replay to the current verified staff account revision. Both store revision in private receipts and fail closed for legacy receipts lacking a revision; current identity/ownership checks remain in force. No contract or financial effects changed.
+- Regression commits: `5b0f8e2` adds dismissal replay tests and `e3d7e44` adds staff buyout replay tests, checking changed binding revision and legacy receipt rejection without extra payments or mutations. Existing same-binding retries remain covered by the prior tests.
+- Committed through GitHub connector directly because this execution container has no checkout and cannot resolve `github.com`. GitHub Actions validation started for `e3d7e44` (run 47104494572); it was **in progress at first check**, not yet proof of passing. Local unit/emulator/mobile/build tests were not run. Recheck CI after this checkpoint commit and fix any failures; do not merge on partial evidence.
+- Supabase project `pyqmrzpgjepazitrjwpc` returned `ACTIVE_HEALTHY` on 2026-12-03; this does not mean `match-api` is deployed or production credentials/rules exist.
+- Critical path before 15 Dec: (1) finish authenticated contract decisions and hiring plus all remaining protected economy/progression write paths, (2) migrate legacy access and source-data rules with negative authorization tests, (3) close weekly/season/national and end-to-end integration gaps, (4) deploy Firestore indexes and secure Edge backend/scheduler on free infrastructure, then frontend, only after staging validation. Preserve existing mechanics. Never enable XP or money writes under public legacy permissions.
+- Release risk is **high** until source data protection, credentials and hosted E2E are demonstrably resolved; avoid promising a release without verification. Production version remains last documented 2.9.11, not newly verified on this run. No production deployment in this run.
+- Estimate remains roughly **75% complete / 25% remaining**, unchanged by these narrow hardening commits. Review milestone feasibility at every hourly execution.
+
 ## 2026-11-15 — Staff proposal receipt bound to account revision (chat-normal automation)
 
 - Commits `be0d8d2` and `407f0af`: staff-contract-request now records the verified authAccounts binding revision in its private receipt and requires the same revision for replay. This prevents an old request ID from being accepted after an account binding is reissued, while unchanged bindings still replay without duplicating an offer.

@@ -18,3 +18,18 @@ test('foreign staff, role, ownership, lock and forged fine are denied',async()=>
 test('all staff roles preserve four-salary default and competing different requests pay only once',async()=>{
  for(const type of ['DOCTOR','SCOUT','ASSISTANT']){const s=seed();s['users/c'].type=type;s['users/c'].salary=0;const db=memoryDB(s),q=await review(db);assert.equal(q.fine,10000);const r=await Promise.allSettled(['a','b'].map(id=>execute(db,q.quote,id)));assert.equal(r.filter(x=>x.status==='fulfilled').length,1);assert.equal(db.values.get('teams/t').balance,10000.10);}
 });
+
+test('dismissal receipt rejects replay after account rebind or when legacy revision is missing',async()=>{
+ for(const mode of ['rebound','legacy']){
+  const db=memoryDB(seed()),q=await review(db);
+  await execute(db,q.quote);
+  const path='serverConfig/staffDismiss_u/operations/r';
+  const receipt=db.values.get(path);
+  assert.equal(receipt.bindingRevision,1);
+  if(mode==='rebound')db.values.set('authAccounts/u',{...db.values.get('authAccounts/u'),revision:2});
+  else delete receipt.bindingRevision;
+  const before=structuredClone([...db.values]);
+  await assert.rejects(execute(db,q.quote),/Pedido já utilizado/);
+  assert.deepEqual([...db.values],before);
+ }
+});

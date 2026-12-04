@@ -563,7 +563,39 @@ export function createMarketActions(context, actions) {
     }
   };
 
+  // Gated director decisions never trust editable offers or modify salary in the browser.
+  const decideStaffProposal = async (offer, accept) => {
+    if (user.type !== 'USER') return alert('A decisão deve ser feita pelo responsável do clube.');
+    if (!confirm(accept
+      ? 'Confirmar a aceitação desta proposta contratual?'
+      : 'Recusar esta proposta contratual?')) return;
+    const ref = context.staffContractDecisionRef;
+    const key = JSON.stringify([user.data.id, offer.id, accept]);
+    if (!ref?.current || !context.decideStaffContract) return alert('Operação segura indisponível.');
+    const pending = ref.current[key] || (ref.current[key] = {
+      requestId: crypto.randomUUID(), busy: false,
+    });
+    if (pending.busy) return;
+    pending.busy = true;
+    setLoading(true);
+    try {
+      await context.decideStaffContract({requestId: pending.requestId, offerId: offer.id, accept});
+      delete ref.current[key];
+      alert(accept ? 'Proposta contratual aceita pela diretoria.' : 'Proposta contratual recusada.');
+    } catch (error) {
+      // Only explicit rejection can safely discard the request ID. Network
+      // errors retain the same receipt key for a retry without double effects.
+      if (error.code === 'STAFF_CONTRACT_DECISION_REJECTED') delete ref.current[key];
+      alert(`${error.message} Tente novamente para consultar o pedido.`);
+    } finally {
+      pending.busy = false;
+      setLoading(false);
+    }
+  };
+
   const acceptOffer = async (o) => {
+    if (context.automaticMatches && ['COACH_RAISE', 'COACH_RESIGN'].includes(o.type))
+      return decideStaffProposal(o, true);
     try {
       // --- 1. LÓGICA DE NOTIFICAÇÃO (APENAS LEITURA) ---
       if (o.type === "NOTIFICACAO") {
@@ -886,6 +918,8 @@ export function createMarketActions(context, actions) {
   };
 
   const rejectOffer = async (o) => {
+    if (context.automaticMatches && ['COACH_RAISE', 'COACH_RESIGN'].includes(o.type))
+      return decideStaffProposal(o, false);
     try {
       // --- CASO 1: RECUSA DE OPÇÃO DE COMPRA (FIM DE EMPRÉSTIMO) ---
       if (o.type === "COMPRA_DEFINITIVA" && o.isLoanOption) {

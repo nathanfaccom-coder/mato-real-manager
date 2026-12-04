@@ -113,3 +113,9 @@ salary; proposal creation and retry receipt are atomic. Submission never changes
 salary or contract. The client retains uncertain requests and avoids direct writes.
 Director decisions and hiring remain pending; source offers are still publicly
 writable under legacy rules, so serverCreated cannot be trusted as authorization.
+
+## Staff contract decisions — server-only verified requests
+
+Secure director approval/rejection of authenticated `COACH_RAISE` and `COACH_RESIGN` proposals is now routed to a server transaction. An active TEAM owner must have a recent verified session; the matching staff creation receipt under private `serverConfig` is required, not a self-asserted `serverCreated` offer field. The receipt binds the request to staff, role, club, current salary and requested salary. Acceptance checks live salary and club match locks; salary increase or no-fine departure, offer decision and idempotency receipt commit atomically. Rejection changes only offer status. Replay requires the original TEAM binding revision and works after departure. Corrupted/legacy proposals without trusted provenance fail closed; they require a new authenticated submission.
+
+New server emulator regression covers forged offers, wrong director, stale amount, match lock, simultaneous decisions, rejection, release and replay. Secure UI routes accept/reject through the endpoint, retaining uncertain retry IDs and hiding unimplemented counteroffers for these request types. This implementation is **development only** until CI, real source rules, account migration and hosted backend validation succeed. Hiring, counteroffers and other direct financial/employment writes still require server migration. Client-side conditional routing is not database access control.

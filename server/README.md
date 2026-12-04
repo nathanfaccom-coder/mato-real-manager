@@ -3,6 +3,14 @@
 Production is still 2.9.11. This directory is not included in the browser bundle.
 The Supabase synthetic probe passed, but live match automation is NOT enabled.
 
+## Director decisions on staff requests (gated; not deployed)
+
+`POST .../staff-contract-decision` accepts only `{requestId, offerId, accept}` and requires a recently authenticated TEAM account (5-minute auth_time), its verified entity ownership and an active club. A public `offers.serverCreated` flag is **not proof**: the endpoint reads the private immutable creation receipt at `serverConfig/staffContractRequest_UID/operations/REQUEST_ID` and matches the offer ID, staff, recipient club, kind and canonical salary terms. New proposals save the trusted source UID/request ID and team/current salary in that receipt. Older legacy proposals or prior receipts lacking the required provenance cannot be decided by this endpoint; staff must submit a fresh verified request.
+
+Accepting a raise atomically changes only the current staff salary, after checking it has not changed since submission. Accepting a friendly departure releases the staff member without a fine and resets contract/salary. Rejecting changes neither employment nor salary. Every decision writes status and a private idempotency receipt in the same transaction, with replay bound to the TEAM account revision, and blocks changes while the club is in a match. Concurrent retries cannot double-apply the operation. The secure offers inbox uses the server endpoint and retains uncertain retry keys; its unsupported counteroffer button is hidden for these two request types. Other hiring and negotiation flows remain legacy and **must be migrated** before deployment.
+
+The emulator integration suite tests forged public offers, other-club attempts, stale salary/terms, match locks, simultaneous acceptance, decision rejection, changed account binding and replay after departure. CI status must be checked for the final HEAD; do not infer deployment from tests. Public legacy Firestore rules still block activation of all salary/financial automation.
+
 ## Staff contract proposals (gated; not deployed)
 
 `POST .../staff-contract-request` accepts `{requestId,kind,requestedSalary}`.

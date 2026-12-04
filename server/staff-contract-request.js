@@ -59,7 +59,7 @@ export async function requestStaffContract(db, uid, input, {now = Date.now()} = 
     if (input.kind === 'RAISE') Object.assign(offer, {currentSalary, requestedSalary: canonicalSalary});
     const result = {offerId: offerRef.id, duplicate: false};
     tx.set(offerRef, offer);
-    tx.set(receiptRef, {staffId: account.entityId, role: account.type, bindingRevision: account.revision, kind: input.kind, requestedSalary: canonicalSalary, createdAt: now, result});
+    tx.set(receiptRef, {staffId: account.entityId, role: account.type, bindingRevision: account.revision, kind: input.kind, teamId: staff.teamId, currentSalary, requestedSalary: canonicalSalary, createdAt: now, result});
     return result;
   });
 }

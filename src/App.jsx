@@ -1637,6 +1637,7 @@ export function App() {
 
         {screen === "OFFERS" && (
           <OffersScreen
+            secureStaffDecisions={secureGameLogin}
             user={user}
             offers={offers}
             teams={teams}

@@ -604,6 +604,7 @@ export function App() {
   const productDeleteRequestRef = React.useRef(null);
   const staffDismissRequestRef = React.useRef(null);
   const staffContractRequestRef = React.useRef(null);
+  const staffContractDecisionRef = React.useRef({});
   const staffBuyoutRequestRef = React.useRef(null);
   const buyingRef = React.useRef(false);
   const recoveryRequestRef = React.useRef(null);
@@ -692,6 +693,8 @@ export function App() {
     buyingRef,
     staffContractRequestRef,
     requestStaffContract: input => matchApi().requestStaffContract(input),
+    staffContractDecisionRef,
+    decideStaffContract: input => matchApi().decideStaffContract(input),
     staffBuyoutRequestRef,
     reviewStaffBuyout: () => matchApi().reviewStaffBuyout(),
     buyoutStaff: input => matchApi().buyoutStaff(input),

@@ -14,6 +14,7 @@ export const OffersScreen = ({
   onCoachAccept,
   onCoachReject,
   onCoachCounter,
+  secureStaffDecisions = false,
 }) => {
   // FILTRO RIGOROSO:
   // A proposta só aparece se o usuário logado for o destinatário atual (recipientId).
@@ -422,13 +423,15 @@ export const OffersScreen = ({
                   >
                     ACEITAR
                   </button>
-                  <button
-                    className="btn btn-blue"
-                    style={{ flex: 1 }}
-                    onClick={() => onCounter(o)}
-                  >
-                    CONTRA
-                  </button>
+                  {!(secureStaffDecisions && ['COACH_RAISE', 'COACH_RESIGN'].includes(o.type)) && (
+                    <button
+                      className="btn btn-blue"
+                      style={{ flex: 1 }}
+                      onClick={() => onCounter(o)}
+                    >
+                      CONTRA
+                    </button>
+                  )}
                   <button
                     className="btn btn-red"
                     style={{ flex: 1 }}

@@ -53,6 +53,8 @@ export async function requestStaffContract(db, uid, input, {now = Date.now()} = 
     const offer = {type: input.kind === 'RAISE' ? 'COACH_RAISE' : 'COACH_RESIGN',
       recipientId: staff.teamId, senderId: account.entityId, teamName, coachName,
       status: 'PENDING', date: now, serverCreated: true,
+      // The decision endpoint MUST verify this reference against a private server receipt.
+      sourceUid: uid, sourceRequestId: input.requestId,
       description: input.kind === 'RAISE' ? `💰 **PEDIDO DE AUMENTO**\nO ${roleLabel} **${coachName}** pede um reajuste salarial.\nAtual: ${money(currentSalary)} ➝ Pedido: ${money(canonicalSalary)}` : `👋 **PEDIDO DE DESLIGAMENTO**\nO ${roleLabel} **${coachName}** deseja rescindir o contrato amigavelmente (sem multa).`};
     if (input.kind === 'RAISE') Object.assign(offer, {currentSalary, requestedSalary: canonicalSalary});
     const result = {offerId: offerRef.id, duplicate: false};

@@ -1,6 +1,7 @@
 import {verifyStaffBuyout} from './staff-buyout.mjs';
 import {verifyStaffDismissal} from './staff-dismissal.mjs';
 import {verifyStaffContractDecision} from './staff-contract-decision.mjs';
+import {verifyStaffHiring} from './staff-hiring.mjs';
 import {verifyManufacturing} from './manufacturing.mjs';
 import {verifyPurchases} from './purchases.mjs';
 import {verifyCoachTraining} from './coach-training.mjs';
@@ -156,6 +157,7 @@ try {
  await verifyManufacturing({db,auth,handle,ownerToken:idToken});
  await verifyStaffDismissal({db,auth,handle});
  await verifyStaffContractDecision({db,auth,handle});
+ await verifyStaffHiring({db,auth,handle});
  await verifyStaffBuyout({db,auth,handle});
  await auth.updateUser(OWNER_UID,{disabled:true});
  assert.equal((await handle(request())).status,401);

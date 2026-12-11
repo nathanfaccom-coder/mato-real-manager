@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -13,12 +13,33 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - id: npm_dependencies
+        run: npm ci
       - run: npm test
       - run: npm run build
+      # Run server transactions against real local Auth/Firestore emulators,
+      # never a production project. Only PR runs to avoid duplicate push-minute costs.
+      - uses: actions/setup-java@v4
+        if: github.event_name == 'pull_request'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install match-server test dependencies
+        if: github.event_name == 'pull_request'
+        run: npm ci --prefix server
+      - name: Verify authenticated match and contract transactions (Firebase emulators)
+        if: github.event_name == 'pull_request'
+        run: npx -y firebase-tools@15.34.1 emulators:exec --only auth,firestore --project demo-mato-real --config server/firebase.emulator.json 'node server/tests/firebase-integration.mjs'
+      # Browser smoke tests run even when unit tests fail; provision Chromium
+      # independently so a unit failure does not produce misleading browser errors.
       - run: npx playwright install --with-deps chromium
+        if: ${{ always() && steps.npm_dependencies.outcome == 'success' }}
       - run: node tests/build-smoke.mjs
       - run: npm run test:e2e
+      - run: node tests/staff-recovery-ui.mjs
+        if: always()
+      - run: node tests/transmission-ui.mjs
+        if: always()
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

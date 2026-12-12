@@ -19,9 +19,47 @@ export function createMarketActions(context, actions) {
     teams,
   } = context;
   const postNews = (...args) => actions.postNews(...args);
+  const secureHiring = async (api, kind, payload, success) => {
+    const ref = context.staffHiringRef;
+    if (!ref?.current || !api) return alert("Contratação segura indisponível.");
+    const key = JSON.stringify([kind, user.type, user.data.id, payload]);
+    const pending = ref.current[key] ||= {requestId: crypto.randomUUID(), busy: false};
+    if (pending.busy) return;
+    pending.busy = true;
+    setLoading(true);
+    try {
+      await api({requestId: pending.requestId, ...payload});
+      delete ref.current[key];
+      success();
+    } catch (error) {
+      if (["STAFF_HIRING_REJECTED", "STAFF_HIRING_DECISION_REJECTED"].includes(error.code))
+        delete ref.current[key];
+      alert(error.message || "Não foi possível confirmar a contratação. Tente novamente.");
+    } finally {
+      pending.busy = false;
+      setLoading(false);
+    }
+  };
+  const decideSecureHiring = (offer, accept) => {
+    if (offer?.type !== "COACH_OFFER" || offer.status !== "PENDING" ||
+        offer.serverCreated !== true || offer.coachId !== user.data.id ||
+        !["COACH", "DOCTOR", "SCOUT", "ASSISTANT"].includes(user.type))
+      return alert("Esta proposta ainda não pode ser decidida pelo modo seguro.");
+    return secureHiring(context.decideStaffHiring, "decision", {offerId: offer.id, accept},
+      () => alert(accept ? "Contrato assinado!" : "Proposta recusada."));
+  };
   const handleSendCoachOffer = async (coachId, salary, contract, clause) => {
     const coach = coaches.find((c) => c.id === coachId);
     if (!coach) return;
+    if (context.automaticMatches) {
+      if (user.type !== "USER" || coach.teamId !== "FREE")
+        return alert("O modo seguro só aceita propostas iniciais para profissionais livres.");
+      if ([salary, contract, clause].some(value => String(value).trim() === "" || !Number.isFinite(Number(value))))
+        return alert("Preencha salário, duração e multa com valores válidos.");
+      return secureHiring(context.requestStaffHiring, "request",
+        {staffId: coachId, salary: Number(salary), contract: Number(contract), clause: Number(clause)},
+        () => { setModal(null); alert(`Proposta enviada para ${coach.name}!`); });
+    }
 
     await db.collection("offers").add({
       type: "COACH_OFFER",
@@ -48,6 +86,7 @@ export function createMarketActions(context, actions) {
     newContract,
     newClause,
   ) => {
+    if (context.automaticMatches) return alert("Contrapropostas ainda não estão disponíveis no modo seguro.");
     // Regra: Só nível 2+ negocia
     if (user.data.level < 2)
       return alert("Apenas profissionais Nível 2+ podem negociar valores!");
@@ -67,6 +106,7 @@ export function createMarketActions(context, actions) {
   };
 
   const handleFinalizeCoachContract = async (offer) => {
+    if (context.automaticMatches) return decideSecureHiring(offer, true);
     const teamId = offer.teamId;
     const coachId =
       offer.coachId ||
@@ -248,6 +288,7 @@ export function createMarketActions(context, actions) {
   };
 
   const handleAcceptCoachOffer = async (offer) => {
+    if (context.automaticMatches) return decideSecureHiring(offer, true);
     const teamId = offer.teamId;
     const coach = user.data;
 
@@ -295,6 +336,7 @@ export function createMarketActions(context, actions) {
   };
 
   const handleRejectCoachOffer = async (offer) => {
+    if (context.automaticMatches) return decideSecureHiring(offer, false);
     await db.collection("offers").doc(offer.id).delete();
     alert("Proposta recusada.");
   };
@@ -315,6 +357,7 @@ export function createMarketActions(context, actions) {
     // ROTA ESPECIAL: NEGOCIAÇÃO COM A COMISSÃO TÉCNICA
     // ==========================================
     if (isStaff) {
+      if (context.automaticMatches) return alert("Use Contratar para uma proposta inicial. Renovação e luvas ainda não estão disponíveis no modo seguro.");
       try {
         setLoading(true);
         const luvas = parseFloat(meta.signingBonus) || 0;
@@ -594,6 +637,7 @@ export function createMarketActions(context, actions) {
   };
 
   const acceptOffer = async (o) => {
+    if (context.automaticMatches && o.type === "COACH_OFFER") return decideSecureHiring(o, true);
     if (context.automaticMatches && ['COACH_RAISE', 'COACH_RESIGN'].includes(o.type))
       return decideStaffProposal(o, true);
     try {
@@ -918,6 +962,7 @@ export function createMarketActions(context, actions) {
   };
 
   const rejectOffer = async (o) => {
+    if (context.automaticMatches && o.type === "COACH_OFFER") return decideSecureHiring(o, false);
     if (context.automaticMatches && ['COACH_RAISE', 'COACH_RESIGN'].includes(o.type))
       return decideStaffProposal(o, false);
     try {

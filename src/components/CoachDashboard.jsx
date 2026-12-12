@@ -699,7 +699,7 @@ export const CoachDashboard = ({
                         )}
                       </div>
 
-                      {editingOffer === o.id ? (
+                      {onCounterOffer && editingOffer === o.id ? (
                         <div
                           style={{
                             marginTop: 10,
@@ -807,7 +807,7 @@ export const CoachDashboard = ({
                                 ACEITAR
                               </button>
 
-                              {coach.level >= 2 ? (
+                              {onCounterOffer ? (coach.level >= 2 ? (
                                 <button
                                   className="btn btn-blue"
                                   onClick={() => {
@@ -829,7 +829,7 @@ export const CoachDashboard = ({
                                 >
                                   Nív. 2 p/ Negociar
                                 </button>
-                              )}
+                              )) : null}
 
                               <button
                                 className="btn btn-red"

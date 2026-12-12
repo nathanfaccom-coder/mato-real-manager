@@ -275,7 +275,7 @@ export const OffersScreen = ({
 
               <div style={{ display: "flex", gap: 5 }}>
                 {/* VISÃO DO DONO DO TIME (Recebendo Contra-Proposta) */}
-                {user.type === "USER" && o.status === "COUNTERED" && (
+                {!secureStaffDecisions && user.type === "USER" && o.status === "COUNTERED" && (
                   <>
                     <button
                       className="btn btn-green"
@@ -296,7 +296,7 @@ export const OffersScreen = ({
                 {["COACH", "DOCTOR", "SCOUT", "ASSISTANT"].includes(
                   user.type,
                 ) &&
-                  o.status === "PENDING" && (
+                  o.status === "PENDING" && (!secureStaffDecisions || o.serverCreated === true) && (
                     <>
                       <button
                         className="btn btn-green"
@@ -304,7 +304,7 @@ export const OffersScreen = ({
                       >
                         ACEITAR
                       </button>
-                      {(user.data.level >= 2 || user.type !== "COACH") && (
+                      {!secureStaffDecisions && (user.data.level >= 2 || user.type !== "COACH") && (
                         <button
                           className="btn btn-blue"
                           onClick={() => onCoachCounter(o)}

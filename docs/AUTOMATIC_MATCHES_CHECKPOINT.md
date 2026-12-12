@@ -1197,3 +1197,7 @@ repeated routine confirmation, preserve mechanics/data, increment release versio
 return game URL. No need to ask again about the agreed design. If automatic review
 blocks publishing, explain the actual blocker. Do not claim this checkpoint is a
 finished feature or that the security rules are already deployed.
+
+## 2026-12-12 — Original hiring client flow
+- Wired the secure-mode hiring modal and staff accept/refuse surfaces to the existing authenticated HTTP routes. Retried requests reuse their IDs after uncertain failures; secure-mode errors never fall back to legacy writes. Unsupported counteroffers, renewals and bonuses stay gated. Legacy mode and money inputs are unchanged.
+- Focused Node tests cover client payloads, retry IDs and no fallback. Prior exact-head emulator CI run 48880509835 passed the server hiring integration test. Validate the new head and authenticated mobile UI separately; next implement one revisioned counteroffer round. No changes to production gates, hosted backend, existing data or public release.

@@ -605,6 +605,7 @@ export function App() {
   const staffDismissRequestRef = React.useRef(null);
   const staffContractRequestRef = React.useRef(null);
   const staffContractDecisionRef = React.useRef({});
+  const staffHiringRef = React.useRef({});
   const staffBuyoutRequestRef = React.useRef(null);
   const buyingRef = React.useRef(false);
   const recoveryRequestRef = React.useRef(null);
@@ -693,6 +694,9 @@ export function App() {
     buyingRef,
     staffContractRequestRef,
     requestStaffContract: input => matchApi().requestStaffContract(input),
+    staffHiringRef,
+    requestStaffHiring: input => matchApi().requestStaffHiring(input),
+    decideStaffHiring: input => matchApi().decideStaffHiring(input),
     staffContractDecisionRef,
     decideStaffContract: input => matchApi().decideStaffContract(input),
     staffBuyoutRequestRef,
@@ -1061,7 +1065,7 @@ export function App() {
                 assistant={user.data}
                 team={teams.find((t) => t.id === user.data.teamId)}
                 players={players.filter((p) => p.teamId === user.data.teamId)}
-                offers={offers}
+                offers={secureGameLogin ? offers.filter(o => o.type !== "COACH_OFFER" || (o.serverCreated === true && o.status === "PENDING")) : offers}
                 sales={sales}
                 onUseItem={handleCoachUseItem}
                 onTrainRegen={handleAssistantRegen}
@@ -1735,7 +1739,7 @@ export function App() {
                 coach={user.data}
                 team={teams.find((t) => t.id === user.data.teamId)}
                 players={players.filter((p) => p.teamId === user.data.teamId)}
-                offers={offers}
+                offers={secureGameLogin ? offers.filter(o => o.type !== "COACH_OFFER" || (o.serverCreated === true && o.status === "PENDING")) : offers}
                 sales={sales}
                 onTrain={handleCoachTrain}
                 onEvolvePerk={handleEvolveCoachPerk}
@@ -1752,7 +1756,7 @@ export function App() {
                 }}
                 onAcceptOffer={handleFinalizeCoachContract}
                 onRejectOffer={rejectOffer}
-                onCounterOffer={handleCounterCoachOffer}
+                onCounterOffer={secureGameLogin ? undefined : handleCounterCoachOffer}
                 onUpdateSalary={handleUpdateCoachSalary}
                 onSelfAction={handleCoachSelfActions}
                 onSaveTactics={saveTactics}
@@ -1781,7 +1785,7 @@ export function App() {
                 doctor={user.data}
                 team={teams.find((t) => t.id === user.data.teamId)}
                 players={players.filter((p) => p.teamId === user.data.teamId)}
-                offers={offers}
+                offers={secureGameLogin ? offers.filter(o => o.type !== "COACH_OFFER" || (o.serverCreated === true && o.status === "PENDING")) : offers}
                 sales={sales}
                 onUseItem={handleCoachUseItem}
                 onSelfAction={(act, payload) => {
@@ -2871,7 +2875,7 @@ export function App() {
                         const c = document.getElementById("c_contract").value;
                         const cl = document.getElementById("c_clause").value;
                         handleSendCoachOffer(modal.data.id, s, c, cl);
-                        setModal(null);
+                        if (!secureGameLogin) setModal(null);
                       }}
                     >
                       ENVIAR PROPOSTA

@@ -6,6 +6,8 @@ export function createMatchClient({auth,endpoint,fetchImpl=fetch}) {
   if(auth.currentUser!==identity)throw Error('A sessão mudou. Entre novamente.');
   const response=await fetchImpl(`${endpoint}/${route}`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
   if(response.status===401)throw Error((route.startsWith('fixture-')||route==='match-correction-review'||route==='match-correct')?'Confirme novamente sua senha de ADM para continuar.':'Sessão expirada. Entre novamente.');
+  if(route==='staff-hiring-request'&&response.status===409)throw Object.assign(Error('Contratação indisponível. Confira os termos e o vínculo.'),{code:'STAFF_HIRING_REJECTED'});
+  if(route==='staff-hiring-decision'&&response.status===409)throw Object.assign(Error('Proposta de contratação indisponível. Atualize a caixa de entrada.'),{code:'STAFF_HIRING_DECISION_REJECTED'});
   if(route==='staff-contract-request'&&response.status===409)throw Object.assign(Error('Pedido recusado. Confira seu vínculo e o salário antes de tentar novamente.'),{code:'STAFF_CONTRACT_REQUEST_REJECTED'});
   if(route==='staff-contract-decision'&&response.status===409)throw Object.assign(Error('A proposta mudou ou não possui recibo válido. Consulte novamente.'),{code:'STAFF_CONTRACT_DECISION_REJECTED'});
   if(route==='staff-buyout'&&response.status===409)throw Object.assign(Error('As condições mudaram. Confira a rescisão novamente.'),{code:'STAFF_BUYOUT_REVIEW_REQUIRED'});
@@ -17,6 +19,8 @@ export function createMatchClient({auth,endpoint,fetchImpl=fetch}) {
   return result;
  }
  return {
+  requestStaffHiring:({requestId,staffId,salary,contract,clause})=>request('staff-hiring-request',{requestId,staffId,salary,contract,clause}),
+  decideStaffHiring:({requestId,offerId,accept})=>request('staff-hiring-decision',{requestId,offerId,accept}),
   requestStaffContract:({requestId,kind,requestedSalary})=>request('staff-contract-request',{requestId,kind,requestedSalary}),
   decideStaffContract:({requestId,offerId,accept})=>request('staff-contract-decision',{requestId,offerId,accept}),
   reviewStaffBuyout:()=>request('staff-buyout-review',{}),

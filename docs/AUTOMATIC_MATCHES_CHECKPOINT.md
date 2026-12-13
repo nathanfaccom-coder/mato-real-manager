@@ -1201,3 +1201,7 @@ finished feature or that the security rules are already deployed.
 ## 2026-12-12 — Original hiring client flow
 - Wired the secure-mode hiring modal and staff accept/refuse surfaces to the existing authenticated HTTP routes. Retried requests reuse their IDs after uncertain failures; secure-mode errors never fall back to legacy writes. Unsupported counteroffers, renewals and bonuses stay gated. Legacy mode and money inputs are unchanged.
 - Focused Node tests cover client payloads, retry IDs and no fallback. Prior exact-head emulator CI run 48880509835 passed the server hiring integration test. Validate the new head and authenticated mobile UI separately; next implement one revisioned counteroffer round. No changes to production gates, hosted backend, existing data or public release.
+
+## 2026-12-13 — First secure staff counteroffer step
+- Adds the transaction to register one staff-to-club counteroffer, with revision and private receipt. The original terms are preserved, retries return the original result, and submission does not change balances or employment. The initial offer cannot be decided once a counter owns it.
+- Added focused unit coverage for both race orders, receipt replay, role/level rules and no settlement. No HTTP route or UI enabled. Next: trusted club accept/cancel on revision 1, then Auth/Firestore integration and gated client wiring. No hosted changes or release.

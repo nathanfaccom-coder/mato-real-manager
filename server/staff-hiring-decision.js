@@ -30,7 +30,7 @@ export async function decideStaffHiring(db, uid, input, {now=Date.now()}={}) {
        offer.recipientId!==staffId || offer.coachId!==staffId || !validDocumentId(offer.sourceUid) || !validDocumentId(offer.sourceRequestId)) throw reject();
     const sourceRef=ref('serverConfig/staffHiring_'+offer.sourceUid+'/operations',offer.sourceRequestId);
     const source=await read(sourceRef);
-    if(!source || source.decision || source.result?.offerId!==input.offerId || source.staffId!==staffId ||
+    if(!source || source.decision || source.counter || source.result?.offerId!==input.offerId || source.staffId!==staffId ||
        source.staffUid!==uid || source.staffBindingRevision!==actor.revision || source.role!==actor.type ||
        !validDocumentId(source.teamId) || offer.teamId!==source.teamId || offer.senderId!==source.teamId || offer.staffType!==actor.type) throw reject();
     const terms=source.terms;

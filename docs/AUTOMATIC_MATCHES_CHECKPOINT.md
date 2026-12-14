@@ -1205,3 +1205,7 @@ finished feature or that the security rules are already deployed.
 ## 2026-12-13 — First secure staff counteroffer step
 - Adds the transaction to register one staff-to-club counteroffer, with revision and private receipt. The original terms are preserved, retries return the original result, and submission does not change balances or employment. The initial offer cannot be decided once a counter owns it.
 - Added focused unit coverage for both race orders, receipt replay, role/level rules and no settlement. No HTTP route or UI enabled. Next: trusted club accept/cancel on revision 1, then Auth/Firestore integration and gated client wiring. No hosted changes or release.
+
+## 2026-12-14 — Club decision on a revised staff offer
+- Added club accept/cancel on the private, canonical revision 1. Keeps one result per request; acceptance rechecks current funds, free staff and roster, while cancellation does not settle. Unit cases and a demo Firestore integration case cover repeat acceptance and accept/cancel competition.
+- No HTTP or UI changes. Next: wire both visible counteroffer actions to authenticated routes and add HTTP/emulator and mobile verification before exposing controls. Backend deployment, legacy protections, migration, scheduler and hosted checks are independent release gates. No hosted changes or release.

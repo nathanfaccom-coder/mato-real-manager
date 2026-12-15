@@ -1209,3 +1209,9 @@ finished feature or that the security rules are already deployed.
 ## 2026-12-14 — Club decision on a revised staff offer
 - Added club accept/cancel on the private, canonical revision 1. Keeps one result per request; acceptance rechecks current funds, free staff and roster, while cancellation does not settle. Unit cases and a demo Firestore integration case cover repeat acceptance and accept/cancel competition.
 - No HTTP or UI changes. Next: wire both visible counteroffer actions to authenticated routes and add HTTP/emulator and mobile verification before exposing controls. Backend deployment, legacy protections, migration, scheduler and hosted checks are independent release gates. No hosted changes or release.
+
+## 2026-12-15 — Authenticated hiring counter endpoints
+
+- Gated POST `staff-hiring-counter` and `staff-hiring-counter-decision` now dispatch through the verified Firebase identity to existing revisioned transactions. Rejected domain operations return a generic HTTP 409.
+- Node handler tests cover authorization, stale revisions, retry and no debit on decline. The Firebase emulator fixture covers the complete authenticated handler flow with real emulator accounts and Firestore settlement.
+- No UI controls or release toggles changed. Next: wire the secure mobile flow with stable retry IDs and refresh on a rejected revision; verify in isolated hosted staging. Account and source-data migration, deployed backend/scheduler and hosted verification still gate publication.

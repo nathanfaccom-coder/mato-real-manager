@@ -71,4 +71,40 @@ export async function verifyStaffHiring({db, auth, handle}) {
   const receipt = db.doc(`serverConfig/staffHiringDecision_${staffUid}/operations/${decision.requestId}`);
   assert.deepEqual((await receipt.get()).data().result, {offerId, accepted: true, duplicate: false});
   console.log('PASS: authenticated original hiring, concurrent acceptance and single club debit.');
+
+  const doctorId = 'hiring-counter-doctor';
+  const doctorToken = await createUser('hiring-counter-doctor-uid', 'hiring-counter@example.test', 'DOCTOR', doctorId, 'users');
+  const doctor = db.doc(`users/${doctorId}`);
+  await doctor.set({name: 'Médico de teste', type: 'DOCTOR', status: 'ACTIVE',
+    teamId: 'FREE', level: 2, contract: 0, salary: 2500});
+  const newOffer = async suffix => {
+    const original = await ok(await call(teamToken, 'staff-hiring-request',
+      {...proposal, requestId: 'counter-original-' + suffix, staffId: doctorId}));
+    const input = {requestId: 'counter-send-' + suffix, offerId: original.offerId,
+      expectedRevision: 0, salary: 4000.02, contract: 3, clause: 15000};
+    assert.deepEqual(await ok(await call(doctorToken, 'staff-hiring-counter', input)),
+      {offerId: original.offerId, revision: 1, duplicate: false});
+    return {requestId: 'counter-decision-' + suffix, offerId: original.offerId, expectedRevision: 1};
+  };
+  const declined = await newOffer('decline');
+  const decisionRoute = 'staff-hiring-counter-decision';
+  assert.deepEqual(await ok(await call(teamToken, decisionRoute, {...declined, accept: false})),
+    {offerId: declined.offerId, revision: 1, accepted: false, duplicate: false});
+  assert.equal((await team.get()).data().balance, 16999.99);
+  assert.equal((await doctor.get()).data().teamId, 'FREE');
+
+  const revised = {...await newOffer('accept'), accept: true};
+  assert.equal((await call(null, decisionRoute, revised)).status, 401);
+  assert.equal((await call(doctorToken, decisionRoute, revised)).status, 409);
+  assert.equal((await call(teamToken, decisionRoute, {...revised, expectedRevision: 0})).status, 409);
+  const revisedResults = await Promise.all([1, 2].map(() => call(teamToken, decisionRoute, revised).then(ok)));
+  assert.deepEqual(revisedResults.map(a => a.duplicate).sort(), [false, true]);
+  assert.ok(revisedResults.every(a => a.accepted && a.revision === 1 && a.offerId === revised.offerId));
+  assert.equal((await team.get()).data().balance, 12999.97);
+  assert.equal((await otherRole.get()).data().teamId, 'FREE');
+  assert.equal((await staff.get()).data().teamId, teamId);
+  const doctorHired = (await doctor.get()).data();
+  assert.deepEqual([doctorHired.teamId, doctorHired.salary, doctorHired.contract, doctorHired.clause],
+    [teamId, 4000.02, 3, 15000]);
+  console.log('PASS: authenticated HTTP counter submission, decline without debit and single concurrent acceptance.');
 }

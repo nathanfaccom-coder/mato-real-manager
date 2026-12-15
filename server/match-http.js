@@ -1,3 +1,5 @@
+import {counterStaffHiring} from './staff-hiring-counter.js';
+import {decideStaffHiringCounter} from './staff-hiring-counter-decision.js';
 import {decideStaffHiring} from './staff-hiring-decision.js';
 import {requestStaffHiring} from './staff-hiring-request.js';
 import {requestStaffContract} from './staff-contract-request.js';
@@ -38,7 +40,7 @@ export function createMatchHandler({db,auth,enabled=false,origin='https://nathan
   if(request.method!=='POST')return respond(405,{error:'Método não permitido.'});
   if(!enabled)return respond(503,{error:'Integração automática ainda não liberada.'});
   const route=new URL(request.url).pathname.split('/').filter(Boolean).at(-1);
-  if(!['staff-hiring-decision','staff-hiring-request','staff-contract-request','staff-contract-decision','staff-buyout-review','staff-buyout','staff-dismiss-review','staff-dismiss','product-delete','admin-product-delete','manufacture','purchase','coach-training','staff-consume','consume-item','equip-item','solo-training','surgery-review','surgery-execute','medical-evaluate','doctor-study','staff-perks','staff-perk-choose','assistant-perks','assistant-perk-choose','staff-study','staff-recovery','competition-standings','match-correction-review','match-correct','match-view','match-list','fixture-review','fixture-approve','start','command','account-bind','account-state','account-review','player-apply','player-application','player-application-review','player-application-decide','session'].includes(route))return respond(404,{error:'Operação não encontrada.'});
+  if(!['staff-hiring-decision','staff-hiring-request','staff-hiring-counter','staff-hiring-counter-decision','staff-contract-request','staff-contract-decision','staff-buyout-review','staff-buyout','staff-dismiss-review','staff-dismiss','product-delete','admin-product-delete','manufacture','purchase','coach-training','staff-consume','consume-item','equip-item','solo-training','surgery-review','surgery-execute','medical-evaluate','doctor-study','staff-perks','staff-perk-choose','assistant-perks','assistant-perk-choose','staff-study','staff-recovery','competition-standings','match-correction-review','match-correct','match-view','match-list','fixture-review','fixture-approve','start','command','account-bind','account-state','account-review','player-apply','player-application','player-application-review','player-application-decide','session'].includes(route))return respond(404,{error:'Operação não encontrada.'});
   const bearer=request.headers.get('authorization')||'';
   if(!/^Bearer [^\s]{1,8192}$/.test(bearer))return respond(401,{error:'Entre na sua conta.'});
   let identity;
@@ -63,6 +65,8 @@ export function createMatchHandler({db,auth,enabled=false,origin='https://nathan
    let result;
    if(route==='staff-hiring-decision')result=await decideStaffHiring(db,identity.uid,input);
     else if(route==='staff-hiring-request')result=await requestStaffHiring(db,identity.uid,input);
+    else if(route==='staff-hiring-counter')result=await counterStaffHiring(db,identity.uid,input);
+    else if(route==='staff-hiring-counter-decision')result=await decideStaffHiringCounter(db,identity.uid,input);
     else if(route==='staff-contract-request')result=await requestStaffContract(db,identity.uid,input);
    else if(route==='staff-contract-decision')result=await decideStaffContract(db,identity.uid,input);
    else if(route==='staff-buyout-review'||route==='staff-buyout')result=await buyoutStaff(db,identity.uid,input,{execute:route==='staff-buyout'});
@@ -107,6 +111,9 @@ export function createMatchHandler({db,auth,enabled=false,origin='https://nathan
    }
    return respond(200,result);
   } catch (error) {
+   if((route==='staff-hiring-counter'&&error?.code==='STAFF_HIRING_COUNTER_REJECTED')||
+      (route==='staff-hiring-counter-decision'&&error?.code==='STAFF_HIRING_COUNTER_DECISION_REJECTED'))
+     return respond(409,{error:'Contraproposta indisponível ou dados inválidos.'});
    if(route==='staff-hiring-decision'&&error?.code==='STAFF_HIRING_DECISION_REJECTED')return respond(409,{error:'Proposta de contratação indisponível.'});
     if(route==='staff-hiring-request'&&error?.code==='STAFF_HIRING_REJECTED')return respond(409,{error:'Contratação indisponível ou dados inválidos.'});
     if(route==='staff-contract-request'&&error?.code==='STAFF_CONTRACT_REQUEST_REJECTED')return respond(409,{error:'Confira os dados e o vínculo do pedido.'});

@@ -1,5 +1,6 @@
 import {AssistantPerks} from './AssistantPerks.jsx';
 import {secureGameLogin} from '../services/game-auth.js';
+import { StaffCounterOfferForm } from "./StaffCounterOfferForm.jsx";
 import { MoneyInput } from '../money/MoneyInput.jsx';
 import { CoachNumbers } from "../simulation/CoachNumbers.jsx";
 import { TacticsEditor } from "./TacticsEditor.jsx";
@@ -700,81 +701,14 @@ export const CoachDashboard = ({
                       </div>
 
                       {onCounterOffer && editingOffer === o.id ? (
-                        <div
-                          style={{
-                            marginTop: 10,
-                            background: "#000",
-                            padding: 10,
-                            borderRadius: 5,
+                        <StaffCounterOfferForm
+                          terms={counterVals} setTerms={setCounterVals}
+                          onSubmit={() => {
+                            onCounterOffer(o, counterVals.s, counterVals.c, counterVals.cl);
+                            setEditingOffer(null);
                           }}
-                        >
-                          <label style={{ fontSize: 10 }}>Salário (₣)</label>
-                          <MoneyInput
-                            className="input-field"
-
-                            value={counterVals.s}
-                            onChange={(e) =>
-                              setCounterVals({
-                                ...counterVals,
-                                s: e.target.value,
-                              })
-                            }
-                          />
-
-                          <label style={{ fontSize: 10 }}>
-                            Contrato (Anos)
-                          </label>
-                          <select
-                            className="input-field"
-                            value={counterVals.c}
-                            onChange={(e) =>
-                              setCounterVals({
-                                ...counterVals,
-                                c: e.target.value,
-                              })
-                            }
-                          >
-                            <option value="1">1 Ano</option>
-                            <option value="2">2 Anos</option>
-                            <option value="3">3 Anos</option>
-                          </select>
-
-                          <label style={{ fontSize: 10 }}>Multa (₣)</label>
-                          <MoneyInput
-                            className="input-field"
-
-                            value={counterVals.cl}
-                            onChange={(e) =>
-                              setCounterVals({
-                                ...counterVals,
-                                cl: e.target.value,
-                              })
-                            }
-                          />
-
-                          <div style={{ display: "flex", gap: 5 }}>
-                            <button
-                              className="btn btn-gold"
-                              onClick={() => {
-                                onCounterOffer(
-                                  o,
-                                  counterVals.s,
-                                  counterVals.c,
-                                  counterVals.cl,
-                                );
-                                setEditingOffer(null);
-                              }}
-                            >
-                              ENVIAR CONTRA-PROPOSTA
-                            </button>
-                            <button
-                              className="btn btn-red"
-                              onClick={() => setEditingOffer(null)}
-                            >
-                              CANCELAR
-                            </button>
-                          </div>
-                        </div>
+                          onCancel={() => setEditingOffer(null)}
+                        />
                       ) : (
                         <div style={{ fontSize: 12, marginTop: 5 }}>
                           <div>

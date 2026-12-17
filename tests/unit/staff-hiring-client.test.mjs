@@ -46,3 +46,43 @@ test('secure market forwards original hiring, reuses retry IDs and never calls l
  assert.deepEqual(calls.slice(2),[{requestId:'2',offerId:'offer',accept:true},{requestId:'3',offerId:'offer',accept:false}]);
  assert.equal(alerts.some(message=>message.includes('Legacy database')),false);
 });
+
+test('counter client sends only revisioned authenticated contract data and retains the caller retry ID', async () => {
+ const calls=[];
+ const client=createMatchClient({
+   auth:{currentUser:{getIdToken:async()=> 'test-token'}}, endpoint:'https://example.test',
+   fetchImpl:async(url, options)=>{
+     calls.push([url,options.method,options.headers.Authorization,options.credentials, JSON.parse(options.body)]);
+     if(calls.length===1)throw Error('connection interrupted');
+     return Response.json({offerId:'offer',revision:1,accepted:false});
+   },
+ });
+ const counter={requestId:'retry-me',offerId:'offer',expectedRevision:0,salary:4000.02,contract:3,clause:15000};
+ const decision={requestId:'decline',offerId:'offer',expectedRevision:1,accept:false};
+ await assert.rejects(client.counterStaffHiring({...counter,staffId:'ignored'}),/connection interrupted/);
+ await client.counterStaffHiring({...counter,teamId:'ignored'});
+ const response=await client.decideStaffHiringCounter({...decision,salary:999});
+ assert.equal(response.accepted,false);
+ assert.deepEqual(calls,[
+   ['https://example.test/staff-hiring-counter','POST','Bearer test-token','omit',counter],
+   ['https://example.test/staff-hiring-counter','POST','Bearer test-token','omit',counter],
+   ['https://example.test/staff-hiring-counter-decision','POST','Bearer test-token','omit',decision],
+ ]);
+});
+
+test('counter client distinguishes the two definitive 409 responses', async () => {
+ const client=createMatchClient({
+   auth:{currentUser:{getIdToken:async()=> 'test-token'}}, endpoint:'https://example.test',
+   fetchImpl:async()=>({status:409,ok:false}),
+ });
+ await assert.rejects(client.counterStaffHiring({}), {code:'STAFF_HIRING_COUNTER_REJECTED'});
+ await assert.rejects(client.decideStaffHiringCounter({}), {code:'STAFF_HIRING_COUNTER_DECISION_REJECTED'});
+});
+
+test('counter request does not send if the account changes while getting a token', async () => {
+ let called=false;
+ const auth={currentUser:{getIdToken:async()=>{auth.currentUser=null;return 'stale-token';}}};
+ const client=createMatchClient({auth, endpoint:'https://example.test',fetchImpl:async()=>{called=true;}});
+ await assert.rejects(client.counterStaffHiring({}),/sessão mudou/);
+ assert.equal(called,false);
+});

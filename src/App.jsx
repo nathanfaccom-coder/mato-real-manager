@@ -17,6 +17,7 @@ import {
 } from "./services/game-auth.js";
 import { SessionRejected } from "./services/trusted-session.js";
 import { OWNER_UID } from "./admin/permissions.js";
+import { createStaffCounterActions } from "./actions/staff-hiring-counter.js";
 import { createGameActions } from "./actions/index.js";
 
 import { useCollection } from "./hooks/useCollection.js";
@@ -606,6 +607,15 @@ export function App() {
   const staffContractRequestRef = React.useRef(null);
   const staffContractDecisionRef = React.useRef({});
   const staffHiringRef = React.useRef({});
+  const staffCounterRef = React.useRef({});
+  // Explicit build-time opt-in; URL, public config and legacy login cannot enable this.
+  const secureStaffCounters = secureGameLogin && import.meta.env.VITE_SECURE_STAFF_COUNTERS === "true";
+  const staffCounters = createStaffCounterActions({
+    enabled:secureStaffCounters, user, ref:staffCounterRef,
+    submit:payload => matchApi().counterStaffHiring(payload),
+    decide:payload => matchApi().decideStaffHiringCounter(payload),
+  });
+
   const staffBuyoutRequestRef = React.useRef(null);
   const buyingRef = React.useRef(false);
   const recoveryRequestRef = React.useRef(null);
@@ -1642,6 +1652,9 @@ export function App() {
         {screen === "OFFERS" && (
           <OffersScreen
             secureStaffDecisions={secureGameLogin}
+            secureStaffCounters={secureStaffCounters}
+            onSecureStaffCounter={staffCounters.submitStaffHiringCounter}
+            onSecureStaffCounterDecision={staffCounters.decideStaffHiringCounter}
             user={user}
             offers={offers}
             teams={teams}

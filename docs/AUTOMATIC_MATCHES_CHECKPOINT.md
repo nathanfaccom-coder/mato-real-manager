@@ -1215,3 +1215,9 @@ finished feature or that the security rules are already deployed.
 - Gated POST `staff-hiring-counter` and `staff-hiring-counter-decision` now dispatch through the verified Firebase identity to existing revisioned transactions. Rejected domain operations return a generic HTTP 409.
 - Node handler tests cover authorization, stale revisions, retry and no debit on decline. The Firebase emulator fixture covers the complete authenticated handler flow with real emulator accounts and Firestore settlement.
 - No UI controls or release toggles changed. Next: wire the secure mobile flow with stable retry IDs and refresh on a rejected revision; verify in isolated hosted staging. Account and source-data migration, deployed backend/scheduler and hosted verification still gate publication.
+
+## 2026-12-17 — Revisioned hiring counteroffers in the inbox (development only)
+
+- Staff level 2+ (coach, doctor, scout and assistant) can edit a counteroffer in the shared inbox using the existing money formatting and contract controls. The receiving club can accept or decline revision 1 there. The secure path uses the two authenticated match-client routes; no direct-write fallback.
+- An uncertain response keeps the original operation ID and terms; a definitive 409 ends the interaction and asks the player to refresh the inbox. The recipient-scoped listener will replace or remove the old offer after server updates. The new controls require secure login and explicit build-time `VITE_SECURE_STAFF_COUNTERS=true`; leave this off for publication until hosted isolation and legacy rules are cleared.
+- Local verification: 327 unit tests, Vite build, and isolated Chromium on the inbox at 360 px (all four roles, level/flag gates, Brazilian separators, retry, decline and conflict with mocked network). This is not a hosted Firebase/Edge or installed-device check. Previous HTTP and emulator verification is in the preceding checkpoint.

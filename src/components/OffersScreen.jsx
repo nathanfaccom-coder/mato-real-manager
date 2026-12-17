@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { db } from "../services/firebase.js";
+import { SecureStaffCounterControls } from "./SecureStaffCounterControls.jsx";
 import { fmt } from "../game/fmt.js";
 
 export const OffersScreen = ({
@@ -15,6 +16,9 @@ export const OffersScreen = ({
   onCoachReject,
   onCoachCounter,
   secureStaffDecisions = false,
+  secureStaffCounters = false,
+  onSecureStaffCounter,
+  onSecureStaffCounterDecision,
 }) => {
   // FILTRO RIGOROSO:
   // A proposta só aparece se o usuário logado for o destinatário atual (recipientId).
@@ -321,6 +325,12 @@ export const OffersScreen = ({
                     </>
                   )}
               </div>
+              {secureStaffDecisions && secureStaffCounters &&
+                <SecureStaffCounterControls
+                  key={JSON.stringify([user.type,user.data.id,o.id,o.status,o.counterRevision,o.salary,o.contract,o.clause])}
+                  user={user} offer={o} onSubmit={onSecureStaffCounter} onDecide={onSecureStaffCounterDecision}
+                />
+              }
             </div>
           ) : (
             /* --- CASO 4: TRANSFERÊNCIA DE JOGADOR (PADRÃO) --- */

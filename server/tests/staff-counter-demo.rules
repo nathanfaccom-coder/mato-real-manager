@@ -1,0 +1,11 @@
+// Narrow demo fixture only; the production rules are not changed.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /offers/{offerId} {
+      allow read: if request.auth != null
+        && get(/databases/$(database)/documents/authAccounts/$(request.auth.uid)).data.active == true
+        && resource.data.recipientId == get(/databases/$(database)/documents/authAccounts/$(request.auth.uid)).data.entityId;
+    }
+  }
+}

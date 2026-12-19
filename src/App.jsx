@@ -20,6 +20,7 @@ import { OWNER_UID } from "./admin/permissions.js";
 import { createStaffCounterActions } from "./actions/staff-hiring-counter.js";
 import { createGameActions } from "./actions/index.js";
 
+import { subscribeRecipientOffers } from "./services/offers-inbox.js";
 import { useCollection } from "./hooks/useCollection.js";
 import { subscriptionPlan } from "./services/subscriptions.js";
 import {
@@ -465,18 +466,8 @@ export function App() {
     // Escuta todas as ofertas onde o destinatário sou EU (pelo ID)
     // Isso cobre JOGADORES e TÉCNICOS que estão recebendo propostas.
     // E também cobre TIMES se o recipientId for o ID do time (em negociações futuras)
-    const unsub = db
-      .collection("offers")
-      .where("recipientId", "==", user.data.id)
-      .onSnapshot(
-        (snap) => {
-          const myOffers = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-          setOffers(myOffers);
-        },
-        (error) => {
-          console.log("Erro ao buscar ofertas:", error);
-        },
-      );
+    const unsub = subscribeRecipientOffers(db, user.data.id, setOffers,
+      error => console.log("Erro ao buscar ofertas:", error));
 
     return () => unsub();
   }, [user?.data?.id, user?.type]);

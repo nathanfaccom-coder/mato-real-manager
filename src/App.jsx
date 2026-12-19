@@ -8,8 +8,19 @@ import {
   allowAdminModal,
 } from "./admin/permissions.js";
 import { adminAuth, observeAdmin } from "./admin/auth.js";
+import {
+  secureGameLogin,
+  matchApi,
+  initialAuthUser,
+  resolveGameAccountSession,
+  requestOwnPasswordReset,
+} from "./services/game-auth.js";
+import { SessionRejected } from "./services/trusted-session.js";
+import { OWNER_UID } from "./admin/permissions.js";
+import { createStaffCounterActions } from "./actions/staff-hiring-counter.js";
 import { createGameActions } from "./actions/index.js";
 
+import { subscribeRecipientOffers } from "./services/offers-inbox.js";
 import { useCollection } from "./hooks/useCollection.js";
 import { subscriptionPlan } from "./services/subscriptions.js";
 import {
@@ -226,6 +237,12 @@ export function App() {
   const [coaches, setCoaches] = useState([]);
   const [hallOfFame, setHallOfFame] = useState([]);
   const [matches, setMatches] = useState([]);
+  const [automaticMatchId,setAutomaticMatchId]=useState(null);
+  async function openAutomaticMatch(fixture) {
+    const matchId=fixture.runId || (await matchApi().start({requestId:crypto.randomUUID(),fixtureId:fixture.id})).matchId;
+    setAutomaticMatchId(matchId);
+    setScreen('BROADCAST');
+  }
   const [posts, setPosts] = useState([]);
   const [screen, setScreen] = useState("HOME");
   const [matchesTab, setMatchesTab] = useState("LIGAS");
@@ -260,11 +277,86 @@ export function App() {
     );
   }, [user?.type, user?.data?.id]);
 
+  useEffect(() => {
+    if (
+      !secureGameLogin ||
+      !user ||
+      !Object.hasOwn(ACCOUNT_COLLECTION, user.type)
+    )
+      return;
+    let active = true,
+      request = 0;
+    const check = async (identity) => {
+      const current = ++request;
+      try {
+        const account = await resolveGameAccountSession(identity);
+        if (!active || current !== request) return;
+        if (
+          !account ||
+          account.type !== user.type ||
+          account.data.id !== user.data.id
+        )
+          throw new SessionRejected("O vínculo da conta mudou.");
+      } catch (error) {
+        if (!active || current !== request) return;
+        clearSession();
+        setUser(null);
+        setModalState(null);
+        if (!(error instanceof SessionRejected)) setRestoreError(true);
+      }
+    };
+    const unsubscribe = adminAuth.onIdTokenChanged(check);
+    const visible = () => {
+      if (document.visibilityState === "visible") check(adminAuth.currentUser);
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      active = false;
+      unsubscribe();
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [user?.type, user?.data?.id]);
+
   // --- NOVO: PERSISTÊNCIA DE SESSÃO (LEMBRAR ONDE PAREI) ---
 
   // 1. Ao abrir o app, tenta recuperar o login e a tela salva
   useEffect(() => {
     let active = true;
+    if (secureGameLogin) {
+      initialAuthUser()
+        .then(async (identity) => {
+          // Administrative login keeps its existing explicit entry point.
+          if (!identity || identity.uid === OWNER_UID) return null;
+          return resolveGameAccountSession(identity);
+        })
+        .then((restored) => {
+          if (!active) return;
+          if (!restored) {
+            clearSession();
+            return;
+          }
+          setUser(restored);
+          saveSession(restored);
+          setScreen(
+            restoreScreen(restored.type, readNavigation(restored, "screen")),
+          );
+          const tab = readNavigation(restored, "matchesTab", "LIGAS");
+          setMatchesTab(
+            ["LIGAS", "ESTADUAIS", "COPAS"].includes(tab) ? tab : "LIGAS",
+          );
+        })
+        .catch((error) => {
+          if (!active) return;
+          clearSession();
+          if (!(error instanceof SessionRejected)) setRestoreError(true);
+        })
+        .finally(() => {
+          if (active) setRestoring(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
     const session = readSession();
     if (session) {
       db.collection(ACCOUNT_COLLECTION[session.type])
@@ -374,18 +466,8 @@ export function App() {
     // Escuta todas as ofertas onde o destinatário sou EU (pelo ID)
     // Isso cobre JOGADORES e TÉCNICOS que estão recebendo propostas.
     // E também cobre TIMES se o recipientId for o ID do time (em negociações futuras)
-    const unsub = db
-      .collection("offers")
-      .where("recipientId", "==", user.data.id)
-      .onSnapshot(
-        (snap) => {
-          const myOffers = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-          setOffers(myOffers);
-        },
-        (error) => {
-          console.log("Erro ao buscar ofertas:", error);
-        },
-      );
+    const unsub = subscribeRecipientOffers(db, user.data.id, setOffers,
+      error => console.log("Erro ao buscar ofertas:", error));
 
     return () => unsub();
   }, [user?.data?.id, user?.type]);
@@ -510,7 +592,29 @@ export function App() {
     }
   }, [teams, players, companies, coaches, user?.data?.id, user?.type]);
 
+  const purchaseRequestRef = React.useRef(null);
+  const productDeleteRequestRef = React.useRef(null);
+  const staffDismissRequestRef = React.useRef(null);
+  const staffContractRequestRef = React.useRef(null);
+  const staffContractDecisionRef = React.useRef({});
+  const staffHiringRef = React.useRef({});
+  const staffCounterRef = React.useRef({});
+  // Explicit build-time opt-in; URL, public config and legacy login cannot enable this.
+  const secureStaffCounters = secureGameLogin && import.meta.env.VITE_SECURE_STAFF_COUNTERS === "true";
+  const staffCounters = createStaffCounterActions({
+    enabled:secureStaffCounters, user, ref:staffCounterRef,
+    submit:payload => matchApi().counterStaffHiring(payload),
+    decide:payload => matchApi().decideStaffHiringCounter(payload),
+  });
+
+  const staffBuyoutRequestRef = React.useRef(null);
   const buyingRef = React.useRef(false);
+  const recoveryRequestRef = React.useRef(null);
+  const staffConsumeRequestRef = React.useRef(null);
+  const consumeRequestRef = React.useRef(null);
+  const equipRequestRef = React.useRef(null);
+  const coachTrainRequestRef = React.useRef(null);
+  const soloRequestRef = React.useRef(null);
   const [chatMessages, setChatMessages] = useState([]);
 
   const {
@@ -539,6 +643,7 @@ export function App() {
     requestSponsorship,
     processSponsorship,
     buyProduct,
+    deleteProduct,
     handleCoachIndication,
     saveTactics,
     handleCoachUseItem,
@@ -572,6 +677,7 @@ export function App() {
     sendChatMessage,
     toggleFollow,
   } = createGameActions({
+    automaticMatches: secureGameLogin,
     setLoading,
     teams,
     players,
@@ -587,6 +693,35 @@ export function App() {
     user,
     products,
     buyingRef,
+    staffContractRequestRef,
+    requestStaffContract: input => matchApi().requestStaffContract(input),
+    staffHiringRef,
+    requestStaffHiring: input => matchApi().requestStaffHiring(input),
+    decideStaffHiring: input => matchApi().decideStaffHiring(input),
+    staffContractDecisionRef,
+    decideStaffContract: input => matchApi().decideStaffContract(input),
+    staffBuyoutRequestRef,
+    reviewStaffBuyout: () => matchApi().reviewStaffBuyout(),
+    buyoutStaff: input => matchApi().buyoutStaff(input),
+    staffDismissRequestRef,
+    reviewStaffDismissal: id => matchApi().reviewStaffDismissal(id),
+    dismissStaff: input => matchApi().dismissStaff(input),
+    productDeleteRequestRef,
+    deleteProductRequest: input => matchApi().deleteProduct(input),
+    purchaseRequestRef,
+    purchase: input => matchApi().purchase(input),
+    recoveryRequestRef,
+    staffConsumeRequestRef,
+    consumeStaffItem: input => matchApi().consumeStaffItem(input),
+    consumeRequestRef,
+    consumeItem: input => matchApi().consumeItem(input),
+    equipRequestRef,
+    equipItem: input => matchApi().equipItem(input),
+    coachTrainRequestRef,
+    trainCoach: input => matchApi().trainCoach(input),
+    soloRequestRef,
+    trainSolo: input => matchApi().trainSolo(input),
+    recoverPlayers: input => matchApi().recover(input),
     setSales,
     posts,
     setChatMessages,
@@ -771,13 +906,14 @@ export function App() {
         {!["BROADCAST", "WATCH_GAMES"].includes(screen) && (
           <button
             className="btn btn-green pixel-feature"
-            onClick={() => setScreen("BROADCAST")}
+            onClick={() => {setAutomaticMatchId(null);setScreen("BROADCAST");}}
           >
-            📺 MATO REAL TV — AMISTOSOS
+            📺 MATO REAL TV — {secureGameLogin ? 'JOGOS' : 'AMISTOSOS'}
           </button>
         )}
         {["BROADCAST", "WATCH_GAMES"].includes(screen) && (
           <Broadcast
+            initialMatchId={automaticMatchId}
             watchOnly={screen === "WATCH_GAMES"}
             user={user}
             teams={teams}
@@ -930,7 +1066,7 @@ export function App() {
                 assistant={user.data}
                 team={teams.find((t) => t.id === user.data.teamId)}
                 players={players.filter((p) => p.teamId === user.data.teamId)}
-                offers={offers}
+                offers={secureGameLogin ? offers.filter(o => o.type !== "COACH_OFFER" || (o.serverCreated === true && o.status === "PENDING")) : offers}
                 sales={sales}
                 onUseItem={handleCoachUseItem}
                 onTrainRegen={handleAssistantRegen}
@@ -975,18 +1111,7 @@ export function App() {
                 >
                   ESCREVER NOTÍCIA
                 </button>
-                <button
-                  className="btn btn-purple"
-                  onClick={() => setModal({ type: "MATCH_PERFORMANCE" })}
-                >
-                  LANÇAR SÚMULA (XP)
-                </button>
-                <button
-                  className="btn btn-gold"
-                  onClick={() => setModal({ type: "TEAM_TABLE" })}
-                >
-                  EDITAR TABELA
-                </button>
+
               </div>
 
               {user.type === "PRESS" &&
@@ -1068,6 +1193,8 @@ export function App() {
                 </h2>
                 <div style={{ marginBottom: 20 }}>
                   <LeagueTable
+                      automaticMatches={secureGameLogin}
+                      matches={matches}
                     teams={teams}
                     serie="A"
                     onInspectTeam={(t) =>
@@ -1090,6 +1217,8 @@ export function App() {
                   </summary>
                   <div style={{ display: "grid", gap: 20 }}>
                     <LeagueTable
+                      automaticMatches={secureGameLogin}
+                      matches={matches}
                       teams={teams}
                       serie="B"
                       onInspectTeam={(t) =>
@@ -1097,6 +1226,8 @@ export function App() {
                       }
                     />
                     <LeagueTable
+                      automaticMatches={secureGameLogin}
+                      matches={matches}
                       teams={teams}
                       serie="C"
                       onInspectTeam={(t) =>
@@ -1104,6 +1235,8 @@ export function App() {
                       }
                     />
                     <LeagueTable
+                      automaticMatches={secureGameLogin}
+                      matches={matches}
                       teams={teams}
                       serie="D"
                       onInspectTeam={(t) =>
@@ -1140,6 +1273,8 @@ export function App() {
                     }}
                   >
                     <LeagueTable
+                      automaticMatches={secureGameLogin}
+                      matches={matches}
                       teams={teams}
                       serie="VARZEA"
                       onInspectTeam={(t) =>
@@ -1150,6 +1285,8 @@ export function App() {
                 </div>
                 <hr style={{ borderColor: "#333", margin: "20px 0" }} />
                 <MatchCenter
+                  automaticMatches={secureGameLogin}
+                  onAutomaticMatch={openAutomaticMatch}
                   matches={matches}
                   teams={teams}
                   isAdmin={canAdmin(user, "competitions")}
@@ -1173,14 +1310,14 @@ export function App() {
                   onDeleteMatch={(id) => handleDeleteMatch(id)}
                   onReportMatch={(m) => {
                     if (
-                      user.type.includes("PRESS") ||
+
                       canAdmin(user, "competitions")
                     )
                       setModal({
                         type: "MATCH_PERFORMANCE",
                         data: { match: m, player: null },
                       });
-                    else alert("Apenas imprensa/admin lança súmula.");
+                    else alert("Somente administradores podem corrigir súmulas.");
                   }}
                 />
               </div>
@@ -1223,6 +1360,8 @@ export function App() {
                       </summary>
                       <div style={{ padding: "10px 0" }}>
                         <LeagueTable
+                      automaticMatches={secureGameLogin}
+                      matches={matches}
                           teams={teams}
                           serie="ESTADUAL"
                           estado={estado}
@@ -1242,6 +1381,8 @@ export function App() {
                           ) : (
                             <div style={{ marginTop: 10 }}>
                               <MatchCenter
+                                automaticMatches={secureGameLogin}
+                                onAutomaticMatch={openAutomaticMatch}
                                 matches={matches.filter(
                                   (m) => m.isEstadual && m.estado === estado,
                                 )}
@@ -1258,7 +1399,7 @@ export function App() {
                                 onDeleteMatch={(id) => handleDeleteMatch(id)}
                                 onReportMatch={(m) => {
                                   if (
-                                    user.type.includes("PRESS") ||
+
                                     canAdmin(user, "competitions")
                                   )
                                     setModal({
@@ -1267,7 +1408,7 @@ export function App() {
                                     });
                                   else
                                     alert(
-                                      "Apenas imprensa/admin lança súmula.",
+                                      "Somente administradores podem corrigir súmulas.",
                                     );
                                 }}
                               />
@@ -1393,10 +1534,7 @@ export function App() {
             players={players}
             teams={teams}
             onBuy={buyProduct}
-            onDeleteProd={async (id) => {
-              if (confirm("Admin: Excluir produto?"))
-                await db.collection("products").doc(id).delete();
-            }}
+            onDeleteProd={deleteProduct}
           />
         )}
 
@@ -1504,6 +1642,10 @@ export function App() {
 
         {screen === "OFFERS" && (
           <OffersScreen
+            secureStaffDecisions={secureGameLogin}
+            secureStaffCounters={secureStaffCounters}
+            onSecureStaffCounter={staffCounters.submitStaffHiringCounter}
+            onSecureStaffCounterDecision={staffCounters.decideStaffHiringCounter}
             user={user}
             offers={offers}
             teams={teams}
@@ -1550,10 +1692,7 @@ export function App() {
               sales={sales || []}
               teams={teams}
               onSaveProd={saveProduct}
-              onDeleteProd={async (id) => {
-                if (confirm("Excluir produto?"))
-                  await db.collection("products").doc(id).delete();
-              }}
+              onDeleteProd={deleteProduct}
               onProcessSpons={processSponsorship}
             />
           )}
@@ -1567,6 +1706,11 @@ export function App() {
               sales={sales || []}
               onAction={handlePlayerActions}
               onUpdatePassword={async (newP) => {
+                if(secureGameLogin){
+                  try{alert(await requestOwnPasswordReset());}
+                  catch{alert('Não foi possível enviar a recuperação. Tente novamente.');}
+                  return;
+                }
                 await db
                   .collection("players")
                   .doc(user.data.id)
@@ -1599,7 +1743,7 @@ export function App() {
                 coach={user.data}
                 team={teams.find((t) => t.id === user.data.teamId)}
                 players={players.filter((p) => p.teamId === user.data.teamId)}
-                offers={offers}
+                offers={secureGameLogin ? offers.filter(o => o.type !== "COACH_OFFER" || (o.serverCreated === true && o.status === "PENDING")) : offers}
                 sales={sales}
                 onTrain={handleCoachTrain}
                 onEvolvePerk={handleEvolveCoachPerk}
@@ -1616,7 +1760,7 @@ export function App() {
                 }}
                 onAcceptOffer={handleFinalizeCoachContract}
                 onRejectOffer={rejectOffer}
-                onCounterOffer={handleCounterCoachOffer}
+                onCounterOffer={secureGameLogin ? undefined : handleCounterCoachOffer}
                 onUpdateSalary={handleUpdateCoachSalary}
                 onSelfAction={handleCoachSelfActions}
                 onSaveTactics={saveTactics}
@@ -1645,7 +1789,7 @@ export function App() {
                 doctor={user.data}
                 team={teams.find((t) => t.id === user.data.teamId)}
                 players={players.filter((p) => p.teamId === user.data.teamId)}
-                offers={offers}
+                offers={secureGameLogin ? offers.filter(o => o.type !== "COACH_OFFER" || (o.serverCreated === true && o.status === "PENDING")) : offers}
                 sales={sales}
                 onUseItem={handleCoachUseItem}
                 onSelfAction={(act, payload) => {
@@ -1968,7 +2112,14 @@ export function App() {
                   onWithdraw={withdrawMoney}
                 />
               )}
-              {modal.type === "MATCH_PERFORMANCE" && (
+              {secureGameLogin && ['MATCH_PERFORMANCE','MATCH_REPORT','TEAM_TABLE'].includes(modal.type) && canAdmin(user,'competitions') && (
+                <div className="card" role="status">
+                  <h3>Resultados registrados pelo jogo</h3>
+                  <p>Abra a partida encerrada na Central de Jogos ou na transmissão e selecione CORRIGIR SÚMULA. O jogo recalcula o XP e a classificação a partir do resultado corrigido.</p>
+                  <button className="btn btn-blue" onClick={()=>{setModal(null);setScreen('MATCHES');}}>ABRIR CENTRAL DE JOGOS</button>
+                </div>
+              )}
+              {modal.type === "MATCH_PERFORMANCE" && !secureGameLogin && canAdmin(user, "competitions") && (
                 <MatchPerformanceForm
                   players={players}
                   teams={teams}
@@ -1976,7 +2127,7 @@ export function App() {
                   matchData={modal.data?.match}
                 />
               )}
-              {modal.type === "TEAM_TABLE" && (
+              {modal.type === "TEAM_TABLE" && !secureGameLogin && canAdmin(user, "competitions") && (
                 <TeamStandingsEditor
                   teams={teams}
                   onUpdateTeamStats={updateTeamStats}
@@ -2073,7 +2224,7 @@ export function App() {
                 />
               )}
 
-              {modal.type === "MATCH_REPORT" && (
+              {modal.type === "MATCH_REPORT" && !secureGameLogin && canAdmin(user, "competitions") && (
                 <MatchPerformanceForm
                   players={players}
                   teams={teams}
@@ -2728,7 +2879,7 @@ export function App() {
                         const c = document.getElementById("c_contract").value;
                         const cl = document.getElementById("c_clause").value;
                         handleSendCoachOffer(modal.data.id, s, c, cl);
-                        setModal(null);
+                        if (!secureGameLogin) setModal(null);
                       }}
                     >
                       ENVIAR PROPOSTA

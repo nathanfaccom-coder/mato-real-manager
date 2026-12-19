@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { db } from "../services/firebase.js";
+import { SecureStaffCounterControls } from "./SecureStaffCounterControls.jsx";
 import { fmt } from "../game/fmt.js";
 
 export const OffersScreen = ({
@@ -14,6 +15,10 @@ export const OffersScreen = ({
   onCoachAccept,
   onCoachReject,
   onCoachCounter,
+  secureStaffDecisions = false,
+  secureStaffCounters = false,
+  onSecureStaffCounter,
+  onSecureStaffCounterDecision,
 }) => {
   // FILTRO RIGOROSO:
   // A proposta só aparece se o usuário logado for o destinatário atual (recipientId).
@@ -274,7 +279,7 @@ export const OffersScreen = ({
 
               <div style={{ display: "flex", gap: 5 }}>
                 {/* VISÃO DO DONO DO TIME (Recebendo Contra-Proposta) */}
-                {user.type === "USER" && o.status === "COUNTERED" && (
+                {!secureStaffDecisions && user.type === "USER" && o.status === "COUNTERED" && (
                   <>
                     <button
                       className="btn btn-green"
@@ -295,7 +300,7 @@ export const OffersScreen = ({
                 {["COACH", "DOCTOR", "SCOUT", "ASSISTANT"].includes(
                   user.type,
                 ) &&
-                  o.status === "PENDING" && (
+                  o.status === "PENDING" && (!secureStaffDecisions || o.serverCreated === true) && (
                     <>
                       <button
                         className="btn btn-green"
@@ -303,7 +308,7 @@ export const OffersScreen = ({
                       >
                         ACEITAR
                       </button>
-                      {(user.data.level >= 2 || user.type !== "COACH") && (
+                      {!secureStaffDecisions && (user.data.level >= 2 || user.type !== "COACH") && (
                         <button
                           className="btn btn-blue"
                           onClick={() => onCoachCounter(o)}
@@ -320,6 +325,12 @@ export const OffersScreen = ({
                     </>
                   )}
               </div>
+              {secureStaffDecisions && secureStaffCounters &&
+                <SecureStaffCounterControls
+                  key={JSON.stringify([user.type,user.data.id,o.id,o.status,o.counterRevision,o.salary,o.contract,o.clause])}
+                  user={user} offer={o} onSubmit={onSecureStaffCounter} onDecide={onSecureStaffCounterDecision}
+                />
+              }
             </div>
           ) : (
             /* --- CASO 4: TRANSFERÊNCIA DE JOGADOR (PADRÃO) --- */
@@ -422,13 +433,15 @@ export const OffersScreen = ({
                   >
                     ACEITAR
                   </button>
-                  <button
-                    className="btn btn-blue"
-                    style={{ flex: 1 }}
-                    onClick={() => onCounter(o)}
-                  >
-                    CONTRA
-                  </button>
+                  {!(secureStaffDecisions && ['COACH_RAISE', 'COACH_RESIGN'].includes(o.type)) && (
+                    <button
+                      className="btn btn-blue"
+                      style={{ flex: 1 }}
+                      onClick={() => onCounter(o)}
+                    >
+                      CONTRA
+                    </button>
+                  )}
                   <button
                     className="btn btn-red"
                     style={{ flex: 1 }}
